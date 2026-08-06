@@ -9,6 +9,35 @@
 
 ---
 
+## Atualização — 2026-08-06 (enums + código gerado)
+
+Este schema foi implementado em código (`barbearia-saas/`: migrations, models,
+factories, seeders). Mudanças em relação ao que está abaixo:
+
+- **Status/tipos viram enums PHP 8.1** em `app/Enums/` (AgendamentoStatus,
+  AgendamentoOrigem, ConversaStatus, ConversaModo, MensagemDirecao, MensagemTipo,
+  MensagemProcessadoPor, LembreteTipo, LembreteStatus, DiaSemana, Role). As colunas
+  continuam **VARCHAR/string** no banco — o cast do model converte. Sem `ENUM` nativo
+  do Postgres (anti-pattern do skill: difícil adicionar valores).
+- **`barbeiro_horarios.dia_semana`**: TINYINT 0-6 → `string(3)` com valores do enum
+  `DiaSemana` (`'mon'`...`'sun'`), unificando com `barbearias.dias_funcionamento`
+  (que antes usava as mesmas strings e agora também valida via enum).
+- **`servicos.categoria` e `barbeiros.especialidades`** mantidos livres
+  (VARCHAR / JSON) por decisão: cada barbearia controla suas próprias categorias e
+  especialidades.
+- **`Role` enum** criado para tipar o Bouncer: `Bouncer::assign(Role::Admin)->to($user)`.
+- **Ordem das migrations corrigida**: `agendamentos` e `agendamento_servicos` são
+  criadas **antes** de `conversas` (a FK `conversas.agendamento_id` quebraria na
+  ordem original da tabela abaixo).
+- **`agendamento_servicos`** ganhou `updated_at` além de `created_at` (o model usa
+  `->withTimestamps()`, que exige as duas colunas).
+- **`users.barbearia_id`** ficou **nullable** (permite super-admin global e migração
+  segura em tabela existente).
+
+Relatório completo (arquivos, desvios, impacto): `.agents/code-reports/2026-08-06-schema-enums-migrations.md`.
+
+---
+
 ## Diagrama de Entidades
 
 ```
