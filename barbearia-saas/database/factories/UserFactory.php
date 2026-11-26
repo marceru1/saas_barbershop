@@ -30,6 +30,9 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // In-memory: sem isso `$user->ativo` é null no objeto recém-criado
+            // (o default true só existe no DB) e `canAccessPanel` do Filament nega.
+            'ativo' => true,
         ];
     }
 

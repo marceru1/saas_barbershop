@@ -19,6 +19,11 @@ class Mensagem extends Model
      */
     public const UPDATED_AT = null;
 
+    /**
+     * Pluralização em português ("mensagens"); o padrão inglês geraria "mensagems".
+     */
+    protected $table = 'mensagens';
+
     protected $fillable = [
         'barbearia_id', 'conversa_id', 'direcao', 'conteudo', 'tipo',
         'processado_por', 'llm_response', 'whatsapp_msg_id',
