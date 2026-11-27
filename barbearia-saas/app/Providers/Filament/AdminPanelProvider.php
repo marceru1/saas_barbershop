@@ -12,6 +12,10 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Widgets\AccountWidget;
+use App\Models\Agendamento;
+use Hammadzafar05\FilamentMobilePreset\FilamentMobilePresetPlugin;
+use Hammadzafar05\MobileBottomNav\MobileBottomNav;
+use Hammadzafar05\MobileBottomNav\MobileBottomNavItem;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -80,6 +84,39 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            // UX mobile-first para o dono que opera pelo celular: bottom nav
+            // (<1024px), tabelas empilhadas em cards (<640px), modais como
+            // slide-overs, alvos de toque 44px e safe-area iOS. Todos os
+            // defaults podem ser desligados com chamadas fluentes.
+            ->plugin(
+                FilamentMobilePresetPlugin::make()
+                    ->bottomNav(
+                        // Curadoria manual: o que o dono usa no dia a dia
+                        // no topo do polegar; o "Mais" abre o resto.
+                        MobileBottomNav::make()->items([
+                            MobileBottomNavItem::make('Painel')
+                                ->icon('heroicon-o-home')
+                                ->url('/admin')
+                                ->isActive(fn () => request()->routeIs('filament.admin.pages.dashboard')),
+                            MobileBottomNavItem::make('Agenda de Hoje')
+                                ->icon('heroicon-o-calendar-days')
+                                ->url('/admin/agenda-hoje')
+                                ->isActive(fn () => request()->routeIs('filament.admin.pages.agenda-hoje'))
+                                ->badge(
+                                    fn () => Agendamento::hoje()->count(),
+                                    fn () => Agendamento::hoje()->count() > 0 ? 'primary' : 'gray',
+                                ),
+                            MobileBottomNavItem::make('Agendamentos')
+                                ->icon('heroicon-o-calendar')
+                                ->url('/admin/agendamentos')
+                                ->isActive(fn () => request()->routeIs('filament.admin.resources.agendamentos.*')),
+                            MobileBottomNavItem::make('Lembretes')
+                                ->icon('heroicon-o-bell')
+                                ->url('/admin/lembretes')
+                                ->isActive(fn () => request()->routeIs('filament.admin.resources.lembretes.*')),
+                        ])
+                    ),
+            );
     }
 }
