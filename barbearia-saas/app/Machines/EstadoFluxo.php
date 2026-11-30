@@ -6,13 +6,15 @@ namespace App\Machines;
  * Estados da máquina de agendamento guiada (persistidos em conversas.contexto
  * -> campo "estado" como string; consultados por AgendamentoFlow).
  *
- * Fluxo principal: intensão -> escolher_servico -> escolher_barbeiro (opcional)
- * -> escolher_horario -> confirmar -> reservado.
+ * Fluxo principal: identificar (1º contato p/ cliente novo) -> intensão ->
+ * escolher_servico -> escolher_barbeiro (opcional) -> escolher_horario ->
+ * confirmar -> reservado.
  * Estados de consulta/cancelamento (mínimos): consultar, cancelar_escolher,
  * cancelar_confirmar. Menu é o estado do modo de dígitos (fallback pós-LLM).
  */
 enum EstadoFluxo: string
 {
+    case Identificar        = 'identificar';
     case Intencao           = 'intencao';
     case EscolherServico    = 'escolher_servico';
     case EscolherBarbeiro   = 'escolher_barbeiro';

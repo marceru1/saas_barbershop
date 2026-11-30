@@ -15,6 +15,9 @@ use App\Models\Mensagem;
 use App\Models\Servico;
 use App\Enums\MensagemDirecao;
 use App\Enums\MensagemTipo;
+use App\Services\LLM\DecisionClient;
+use App\Services\LLM\DecisionClientFactory;
+use App\Services\LLM\FakeDecisionClient;
 use App\Services\WhatsApp\BarbeariaInstanceResolver;
 use App\Services\WhatsApp\EvolutionSender;
 use App\Services\WhatsApp\LogSender;
@@ -44,6 +47,23 @@ function fixtureEvolution(?callable $mutate = null): array
 
 beforeEach(function () {
     config()->set('whatsapp.sender', 'log');
+
+    // Bot de decisões: fake. O 1º contato agora começa no estado
+    // `identificar` (cliente novo); a mensagem do fixture ("Oi! Você tem
+    // horário hoje à tarde?") NÃO é só um nome — o bot responde perguntando
+    // como chamar o cliente.
+    $this->fake = new FakeDecisionClient();
+    $this->fake->registrar(['nome' => false]);
+    $this->app->bind(DecisionClientFactory::class, fn () => new class($this->fake) extends DecisionClientFactory {
+        public function __construct(private readonly FakeDecisionClient $fake)
+        {
+        }
+
+        public function criar(): DecisionClient|FakeDecisionClient
+        {
+            return $this->fake;
+        }
+    });
 
     $this->barbearia = Barbearia::factory()->create([
         'evolution_instance_id'  => 'barbearia-9f2a',
@@ -137,7 +157,10 @@ it('no primeiro contato cria Cliente + Conversa + Mensagem de entrada', function
     expect($conversa->cliente_id)->toBe($cliente->id)
         ->and($conversa->barbearia_id)->toBe($this->barbearia->id)
         ->and($conversa->status->value)->toBe('ativa')
-        ->and($conversa->canal)->toBe('whatsapp');
+        ->and($conversa->canal)->toBe('whatsapp')
+        // Cliente novo: conversa começa pedindo o nome (estado identificar)
+        ->and($conversa->contexto['estado'])->toBe('identificar')
+        ->and($conversa->contexto['tentativas_nome'])->toBe(1);
 
     $mensagem = Mensagem::query()
         ->where('direcao', MensagemDirecao::Entrada)
@@ -148,11 +171,12 @@ it('no primeiro contato cria Cliente + Conversa + Mensagem de entrada', function
         ->and($mensagem->tipo)->toBe(MensagemTipo::Texto)
         ->and($mensagem->conteudo)->toBe('Oi! Você tem horário hoje à tarde?');
 
-    // O bot (driver fake) responde na hora: existe saída nesta conversa.
-    expect(Mensagem::query()
+    // O bot (driver fake) responde na hora perguntando o nome do cliente.
+    $saida = Mensagem::query()
         ->where('direcao', MensagemDirecao::Saida)
         ->where('conversa_id', $conversa->id)
-        ->exists())->toBeTrue();
+        ->sole();
+    expect($saida->conteudo)->toContain('Como posso te chamar?');
 });
 
 it('dedupe: três pushes do mesmo whatsapp_msg_id geram 1 Mensagem', function () {

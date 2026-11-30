@@ -27,6 +27,7 @@ final class ContextoConversa
         public ?int $agendamentoId = null,
         public int $tentativasLlm = 0,
         public ?string $menu = null,
+        public int $tentativasNome = 0,
     ) {
     }
 
@@ -45,6 +46,7 @@ final class ContextoConversa
             agendamentoId: isset($data['agendamento_id']) ? (int) $data['agendamento_id'] : null,
             tentativasLlm: (int) ($data['tentativas_llm'] ?? 0),
             menu: isset($data['menu']) && is_string($data['menu']) ? $data['menu'] : null,
+            tentativasNome: (int) ($data['tentativas_nome'] ?? 0),
         );
     }
 
@@ -61,6 +63,7 @@ final class ContextoConversa
             'agendamento_id' => $this->agendamentoId,
             'tentativas_llm' => $this->tentativasLlm,
             'menu' => $this->menu,
+            'tentativas_nome' => $this->tentativasNome,
         ], static fn ($v) => $v !== null);
     }
 }

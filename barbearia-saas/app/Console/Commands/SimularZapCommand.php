@@ -71,7 +71,11 @@ final class SimularZapCommand extends Command
             'status' => 'ativa',
             'canal' => 'whatsapp',
             'modo' => 'llm',
-            'contexto' => null, // máquina assume intencao
+            // Cliente novo/nome genérico: o bot pergunta o nome antes da
+            // intenção (mesma regra do webhook real).
+            'contexto' => $cliente->wasRecentlyCreated || self::nomeGenerico($cliente->nome)
+                ? ['estado' => 'identificar']
+                : null,
         ]);
 
         $mensagem = Mensagem::create([
@@ -123,6 +127,14 @@ final class SimularZapCommand extends Command
         }
 
         return Barbearia::query()->where('ativa', true)->orderBy('id')->first();
+    }
+
+    /** Nome que não serve para tratamento (fallback do pushName vazio). */
+    private static function nomeGenerico(string $nome): bool
+    {
+        $nome = trim($nome);
+
+        return $nome === '' || mb_strtolower($nome) === 'cliente';
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\ConversaModo;
 use App\Enums\ConversaStatus;
 use App\Enums\MensagemDirecao;
+use App\Machines\EstadoFluxo;
 use App\Models\Cliente;
 use App\Models\Conversa;
 use App\Models\Mensagem;
@@ -92,16 +93,31 @@ final class ProcessarWebhookEvolutionJob implements ShouldQueue
 
     /**
      * Primeiro contato: conversa nova (o bot responde por ela a partir daqui).
+     * Cliente recém-criado (ou com nome genérico no banco) começa em
+     * `identificar` — o bot pergunta o nome antes de seguir para a intenção.
      */
     private function criaConversa(Cliente $cliente): Conversa
     {
+        $contexto = $cliente->wasRecentlyCreated || self::nomeGenerico($cliente->nome)
+            ? ['estado' => EstadoFluxo::Identificar->value]
+            : null;
+
         return Conversa::query()->create([
             'barbearia_id' => $this->barbeariaId,
             'cliente_id'   => $cliente->id,
             'status'       => ConversaStatus::Ativa,
             'canal'        => 'whatsapp',
             'modo'         => ConversaModo::Llm,
+            'contexto'     => $contexto,
         ]);
+    }
+
+    /** Nome que não serve para tratamento (fallback "Cliente" do pushName vazio). */
+    private static function nomeGenerico(string $nome): bool
+    {
+        $nome = trim($nome);
+
+        return $nome === '' || mb_strtolower($nome) === 'cliente';
     }
 
     /**

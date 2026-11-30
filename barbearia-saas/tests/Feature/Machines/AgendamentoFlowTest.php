@@ -469,3 +469,50 @@ it('simulador barbearia:simular-zap conduz a conversa até a reserva no console'
     expect($conversa->status)->toBe(ConversaStatus::Concluida)
         ->and($conversa->agendamento_id)->toBe($agendamento->id);
 });
+
+// ── Estado identificar (perguntar o nome no 1º contato) ────────────────────
+
+it('pergunta o nome no 1º contato, salva no cliente e segue para a intenção', function () {
+    $this->cliente->update(['nome' => 'Cliente']); // genérico, como o webhook cria sem pushName
+    $this->conversa->update(['contexto' => ['estado' => 'identificar']]);
+
+    // 1ª mensagem não é só um nome: bot saúda e pergunta o nome
+    $this->fake->registrar(['nome' => false]);
+    ($this->mandar)('oi, quero cortar hoje');
+    expect($this->conversa->contexto['estado'])->toBe('identificar')
+        ->and($this->conversa->contexto['tentativas_nome'])->toBe(1)
+        ->and(($this->saidas)()->last()->conteudo)->toContain('Como posso te chamar?')
+        ->and($this->cliente->nome)->toBe('Cliente'); // ainda não sobrescreveu
+
+    // O nome chega: salva no cliente e oferece a intenção
+    $this->fake->registrar(['nome' => true, 'intencao' => 'agendar']);
+    ($this->mandar)('Marcelo');
+    $this->cliente->refresh();
+    expect($this->cliente->nome)->toBe('Marcelo')
+        ->and($this->conversa->contexto['estado'])->toBe('intencao')
+        ->and($this->conversa->contexto['tentativas_nome'])->toBe(0)
+        ->and(($this->saidas)()->last()->conteudo)->toContain('Prazer, Marcelo!')
+        ->and(($this->saidas)()->last()->conteudo)->toContain('agendar um horário');
+
+    // A intenção flui normalmente em seguida
+    ($this->mandar)('quero cortar hoje');
+    expect($this->conversa->contexto['estado'])->toBe('escolher_servico');
+});
+
+it('não trava o agendamento: 2 falhas no nome seguem para a intenção sem sobrescrever', function () {
+    $this->cliente->update(['nome' => 'Zé Zap']); // pushName qualquer já salvo
+    $this->conversa->update(['contexto' => ['estado' => 'identificar']]);
+
+    $this->fake->registrar(['nome' => false, 'intencao' => 'agendar']);
+    ($this->mandar)('oi');                    // 1ª falha: pergunta o nome
+    ($this->mandar)('quero cortar');          // 2ª falha: desiste do nome
+
+    expect($this->conversa->contexto['estado'])->toBe('intencao')
+        ->and($this->conversa->contexto['tentativas_nome'])->toBe(0)
+        ->and($this->cliente->nome)->toBe('Zé Zap') // pushName preservado
+        ->and(($this->saidas)()->last()->conteudo)->toContain('Sem problema!');
+
+    // O fluxo de agendamento segue normal a partir da intenção
+    ($this->mandar)('quero cortar hoje');
+    expect($this->conversa->contexto['estado'])->toBe('escolher_servico');
+});

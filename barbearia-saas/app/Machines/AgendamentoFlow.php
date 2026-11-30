@@ -149,6 +149,15 @@ final class AgendamentoFlow
         }
 
         return match ($contexto->estado) {
+            EstadoFluxo::Identificar => new Question(
+                'nome',
+                TipoPergunta::Noul,
+                'A mensagem do cliente contém APENAS o nome próprio dele? (nome de pessoa, 1 a 4 palavras, sem saudação, sem pedido, sem número de menu)',
+                [
+                    'true'  => 'apenas o nome da pessoa (ex.: "Marcelo")',
+                    'false' => 'não é só um nome: contém saudação, pedido/agendamento, número, menu ou outra coisa',
+                ],
+            ),
             EstadoFluxo::Intencao => new Question(
                 'intencao',
                 TipoPergunta::Choice,
@@ -214,6 +223,7 @@ final class AgendamentoFlow
     private function rotearDecisao(Conversa $conversa, ContextoConversa $contexto, Decision $decisao): void
     {
         match ($contexto->estado) {
+            EstadoFluxo::Identificar => $this->rotearIdentificar($conversa, $contexto, $decisao),
             EstadoFluxo::Intencao => $this->rotearIntencao($conversa, $contexto, $decisao),
             EstadoFluxo::EscolherServico => $this->rotearEscolherServico($conversa, $contexto, $decisao),
             EstadoFluxo::EscolherBarbeiro => $this->rotearEscolherBarbeiro($conversa, $contexto, $decisao),
@@ -223,6 +233,54 @@ final class AgendamentoFlow
             EstadoFluxo::CancelarConfirmar => $this->rotearCancelarConfirmar($conversa, $contexto, $decisao),
             default => $this->recomecarIntencao($conversa, $contexto, 'Vamos recomeçar!'),
         };
+    }
+
+    /**
+     * Estado do 1º contato (cliente novo / nome genérico no banco).
+     *
+     * O texto cru da mensagem é o candidato a nome; o clef valida via noul
+     * ("é apenas um nome próprio?") porque o System One só responde perguntas
+     * tipadas — extração de texto livre não é suportada. Falhas: pergunta 1x
+     * com saudação; na 2ª segue SEM travar o agendamento (o nome continua o
+     * pushName que o webhook gravou).
+     */
+    private function rotearIdentificar(Conversa $conversa, ContextoConversa $contexto, Decision $decisao): void
+    {
+        $nome = $this->limparNome((string) ($this->entradaTurno?->conteudo ?? ''));
+
+        if ($decisao->valor === true && $nome !== '') {
+            $conversa->cliente?->update(['nome' => $nome]);
+
+            $contexto->estado = EstadoFluxo::Intencao;
+            $contexto->tentativasNome = 0;
+            $this->persistir($conversa, $contexto);
+            $this->responder($conversa, 'Prazer, '.$nome.'! 😊 '.$this->textoIntencao());
+
+            return;
+        }
+
+        // 1ª falha: a saudação É a pergunta do nome (é aqui que o cliente a vê).
+        if ($contexto->tentativasNome < 1) {
+            $contexto->tentativasNome++;
+            $this->persistir($conversa, $contexto);
+            $this->responder($conversa, $this->textoIdentificar($conversa));
+
+            return;
+        }
+
+        // 2ª falha: não trava o agendamento — segue com o nome que já tem.
+        $contexto->estado = EstadoFluxo::Intencao;
+        $contexto->tentativasNome = 0;
+        $this->persistir($conversa, $contexto);
+        $this->responder($conversa, 'Sem problema! '.$this->textoIntencao());
+    }
+
+    /** Nome a partir da mensagem: espaços colapsados, trim, cap 60 chars. */
+    private function limparNome(string $texto): string
+    {
+        $colapsado = preg_replace('/\s+/u', ' ', $texto) ?? $texto;
+
+        return trim(mb_substr($colapsado, 0, 60));
     }
 
     private function rotearIntencao(Conversa $conversa, ContextoConversa $contexto, Decision $decisao): void
@@ -606,6 +664,9 @@ final class AgendamentoFlow
         }
 
         switch ($contexto->estado) {
+            case EstadoFluxo::Identificar:
+                return $this->textoIdentificar($conversa);
+
             case EstadoFluxo::Intencao:
                 return $this->textoIntencao();
 
@@ -694,6 +755,14 @@ final class AgendamentoFlow
     private function textoIntencao(): string
     {
         return 'Podemos: agendar um horário, ver seus horários, cancelar um agendamento ou falar com atendente. O que você prefere?';
+    }
+
+    /** Saudação do 1º contato com a pergunta do nome (usa o nome da barbearia). */
+    private function textoIdentificar(Conversa $conversa): string
+    {
+        $nomeBarbearia = (string) ($conversa->barbearia?->nome ?? 'da barbearia');
+
+        return 'Oi! Aqui é do '.$nomeBarbearia.' 😊 Como posso te chamar?';
     }
 
     private function textoConfirmacao(Conversa $conversa, ContextoConversa $contexto): string
