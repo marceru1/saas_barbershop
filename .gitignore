@@ -1,2 +1,7 @@
 .env
 docker-compose.yml
+
+# Postman CLI — init, skills e collections de teste locais (ruído de contexto)
+.postman/
+postman/
+AGENTS.md

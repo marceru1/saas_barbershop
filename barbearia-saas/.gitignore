@@ -13,6 +13,8 @@
 /.zed
 /auth.json
 /node_modules
+# Testes locais do Postman CLI (collection, relatórios e runs) — ruído de contexto, não versionar
+/tests/postman
 /public/build
 /public/hot
 /public/storage
