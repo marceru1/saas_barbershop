@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum MensagemTipo: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum MensagemTipo: string implements HasLabel, HasColor
 {
     case Texto  = 'texto';
     case Menu   = 'menu';
@@ -14,6 +17,20 @@ enum MensagemTipo: string
             self::Texto  => 'Texto',
             self::Menu   => 'Menu',
             self::Imagem => 'Imagem',
+        };
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Texto  => 'gray',
+            self::Menu   => 'info',
+            self::Imagem => 'warning',
         };
     }
 }

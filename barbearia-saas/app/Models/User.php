@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Silber\Bouncer\Database\HasRolesAndAbilities;
 
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasRolesAndAbilities;
@@ -58,6 +60,16 @@ class User extends Authenticatable
     public function barbearia(): BelongsTo
     {
         return $this->belongsTo(Barbearia::class);
+    }
+
+    /**
+     * Acesso ao painel Filament: apenas usuários ativos com role
+     * Bouncer 'admin' ou 'barbeiro' (fora de local o Filament exige
+     * este contrato — em local qualquer user autenticado entra).
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->ativo && ($this->isAn('admin') || $this->isA('barbeiro'));
     }
 
     /**

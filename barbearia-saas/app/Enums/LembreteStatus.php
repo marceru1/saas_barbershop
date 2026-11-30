@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum LembreteStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum LembreteStatus: string implements HasLabel, HasColor
 {
     case Pendente = 'pendente';
     case Enviado  = 'enviado';
@@ -14,6 +17,20 @@ enum LembreteStatus: string
             self::Pendente => 'Pendente',
             self::Enviado  => 'Enviado',
             self::Erro     => 'Erro',
+        };
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Pendente => 'warning',
+            self::Enviado  => 'success',
+            self::Erro     => 'danger',
         };
     }
 }

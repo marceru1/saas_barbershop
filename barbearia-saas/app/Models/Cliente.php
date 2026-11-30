@@ -4,14 +4,17 @@ namespace App\Models;
 
 use App\Enums\ConversaStatus;
 use App\Models\Traits\BelongsToBarbearia;
+use Database\Factories\ClienteFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Cliente extends Model
 {
-    use BelongsToBarbearia;
+    /** @use HasFactory<ClienteFactory> */
+    use HasFactory, BelongsToBarbearia;
 
     protected $fillable = [
         'barbearia_id', 'nome', 'telefone', 'email',

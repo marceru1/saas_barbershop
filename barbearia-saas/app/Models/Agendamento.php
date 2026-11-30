@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Enums\AgendamentoOrigem;
 use App\Enums\AgendamentoStatus;
 use App\Models\Traits\BelongsToBarbearia;
+use Database\Factories\AgendamentoFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Agendamento extends Model
 {
-    use BelongsToBarbearia;
+    /** @use HasFactory<AgendamentoFactory> */
+    use HasFactory, BelongsToBarbearia;
 
     protected $fillable = [
         'barbearia_id', 'cliente_id', 'barbeiro_id',
